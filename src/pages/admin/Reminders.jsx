@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CalendarDays, Eye, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { CalendarDays, Eye, Pencil, Trash2, X } from 'lucide-react'
 import { getClients } from '../../api/clients'
 import {
   createReminder,
@@ -9,16 +9,16 @@ import {
   updateReminder,
   updateReminderStatus,
 } from '../../api/reminders'
+import CalendarView from '../../components/CalendarView'
 
 const pageSize = 10
 const emptyReminder = {
   clientId: '',
   eventName: '',
-  eventType: '',
   eventDate: '',
-  startDate: '',
-  productsToPromote: '',
-  description: '',
+  workDescription: '',
+  postOnSocialMedia: false,
+  workType: '',
 }
 
 const getErrorMessage = (error, fallback) =>
@@ -45,6 +45,8 @@ export default function AdminReminders() {
   const [formError, setFormError] = useState('')
   const [detailReminder, setDetailReminder] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
+  const viewMode = 'calendar'
+  const [calendarDayDetail, setCalendarDayDetail] = useState(null)
 
   const loadReminders = useCallback(async () => {
     setLoading(true)
@@ -52,8 +54,8 @@ export default function AdminReminders() {
 
     try {
       const result = await getReminders({
-        page,
-        limit: pageSize,
+        page: viewMode === 'calendar' ? 1 : page,
+        limit: viewMode === 'calendar' ? 100 : pageSize,
         status: statusFilter,
         clientId: clientFilter,
       })
@@ -117,11 +119,10 @@ export default function AdminReminders() {
       setForm({
         clientId: String(currentReminder.clientId),
         eventName: currentReminder.eventName || '',
-        eventType: currentReminder.eventType || '',
         eventDate: currentReminder.eventDate || '',
-        startDate: currentReminder.startDate || '',
-        productsToPromote: currentReminder.productsToPromote || '',
-        description: currentReminder.description || '',
+        workDescription: currentReminder.workDescription || '',
+        postOnSocialMedia: currentReminder.postOnSocialMedia || false,
+        workType: currentReminder.workType || '',
       })
       setFormError('')
       setSuccess('')
@@ -163,10 +164,9 @@ export default function AdminReminders() {
     const payload = {
       ...form,
       clientId: Number(form.clientId),
-      eventType: form.eventType || null,
-      startDate: form.startDate || null,
-      productsToPromote: form.productsToPromote || null,
-      description: form.description || null,
+      workDescription: form.workDescription || null,
+      postOnSocialMedia: form.postOnSocialMedia,
+      workType: form.workType || null,
     }
 
     try {
@@ -243,15 +243,6 @@ export default function AdminReminders() {
           <h1 className="text-2xl font-bold text-[#17243B]">Reminders &amp; Schedule</h1>
           <p className="mt-2 text-slate-500">Manage and schedule client reminders.</p>
         </div>
-        <button
-          type="button"
-          onClick={openCreateForm}
-          disabled={clientsLoading || clients.length === 0}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#283B7C] px-4 py-3 text-sm font-semibold text-white hover:bg-[#1e2e66] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Plus size={18} />
-          Add reminder
-        </button>
       </div>
 
       {error && (
@@ -266,6 +257,64 @@ export default function AdminReminders() {
         </p>
       )}
 
+      {viewMode === 'calendar' && (
+        <>
+          <CalendarView
+            reminders={reminders}
+            onDayClick={setCalendarDayDetail}
+            onAddEvent={openCreateForm}
+            onStatusChange={handleStatusChange}
+            onOpenDetails={openDetails}
+            busyReminderId={busyReminderId}
+          />
+          {calendarDayDetail && (
+            <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/40 p-3 sm:items-center sm:p-4">
+              <section className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:p-6">
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="font-bold text-[#17243B]">
+                    {new Date(calendarDayDetail.year, calendarDayDetail.month, calendarDayDetail.day)
+                      .toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+                  </h2>
+                  <button type="button" onClick={() => setCalendarDayDetail(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+                    <X size={18} />
+                  </button>
+                </div>
+                {calendarDayDetail.festivals.length > 0 && (
+                  <div className="mb-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#F97316] mb-2">Festivals</p>
+                    <ul className="space-y-1">
+                      {calendarDayDetail.festivals.map((f, i) => (
+                        <li key={i} className="text-sm text-slate-700 flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-[#F97316] shrink-0" />
+                          {f.name}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {calendarDayDetail.reminders.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#283B7C] mb-2">Reminders</p>
+                    <ul className="space-y-2">
+                      {calendarDayDetail.reminders.map((r) => (
+                        <li key={r.id} className="rounded-xl bg-slate-50 p-3">
+                          <p className="font-medium text-sm text-[#17243B]">{r.eventName}</p>
+                          <p className="text-xs text-slate-500 mt-0.5">{r.client?.fullName || `Client #${r.clientId}`}</p>
+                          <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
+                            r.status === 'COMPLETED' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'
+                          }`}>{r.status === 'COMPLETED' ? 'Completed' : 'Pending'}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+        </>
+      )}
+
+      {viewMode === 'list' && (
       <section className="overflow-hidden rounded-2xl border border-[#EDF0F5] bg-white">
         <div className="flex flex-col gap-3 border-b border-[#EDF0F5] p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
@@ -308,35 +357,56 @@ export default function AdminReminders() {
               <tr>
                 <th className="px-5 py-3 font-semibold">Event</th>
                 <th className="px-5 py-3 font-semibold">Client</th>
-                <th className="px-5 py-3 font-semibold">Event date</th>
-                <th className="px-5 py-3 font-semibold">Ad start</th>
+                <th className="px-5 py-3 font-semibold">Date / Day</th>
+                <th className="px-5 py-3 font-semibold">Work Type</th>
+                <th className="px-5 py-3 font-semibold">Social Media</th>
                 <th className="px-5 py-3 font-semibold">Status</th>
+                <th className="px-5 py-3 font-semibold">Completed By</th>
                 <th className="px-5 py-3 text-right font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr><td colSpan="6" className="px-5 py-12 text-center text-slate-500">Loading reminders…</td></tr>
+                <tr><td colSpan="8" className="px-5 py-12 text-center text-slate-500">Loading reminders…</td></tr>
               ) : reminders.length === 0 ? (
-                <tr><td colSpan="6" className="px-5 py-12 text-center text-slate-500">No reminders found.</td></tr>
+                <tr><td colSpan="8" className="px-5 py-12 text-center text-slate-500">No reminders found.</td></tr>
               ) : reminders.map((reminder) => (
                 <tr key={reminder.id} className="hover:bg-slate-50/70">
                   <td className="px-5 py-4">
                     <p className="font-medium text-[#17243B]">{reminder.eventName}</p>
-                    <p className="mt-1 text-xs text-slate-500">{reminder.eventType || 'Event'}</p>
+                    <p className="mt-1 text-xs text-slate-500">{reminder.workType || 'Work'}</p>
                   </td>
                   <td className="px-5 py-4">
                     <p className="font-medium text-slate-700">{reminder.client?.fullName || `Client #${reminder.clientId}`}</p>
                     {reminder.client?.email && <p className="mt-1 text-xs text-slate-500">{reminder.client.email}</p>}
                   </td>
-                  <td className="whitespace-nowrap px-5 py-4 text-slate-600">{formatDate(reminder.eventDate)}</td>
-                  <td className="whitespace-nowrap px-5 py-4 text-slate-600">{formatDate(reminder.startDate)}</td>
+                  <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                    <p>{formatDate(reminder.eventDate)}</p>
+                    <p className="text-xs text-slate-400">{reminder.eventDate ? new Date(`${reminder.eventDate}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' }) : '—'}</p>
+                  </td>
+                  <td className="px-5 py-4 text-slate-600">
+                    {reminder.workType ? (
+                      <span className="rounded-full bg-[#EEF2FF] px-2.5 py-1 text-xs font-semibold text-[#283B7C]">
+                        {reminder.workType === 'DEVELOPER' ? 'Developer' : reminder.workType === 'DIGITAL_MARKETER' ? 'Digital Marketer' : 'Content Creator'}
+                      </span>
+                    ) : '—'}
+                  </td>
+                  <td className="px-5 py-4">
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      reminder.postOnSocialMedia ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-500'
+                    }`}>
+                      {reminder.postOnSocialMedia ? 'Yes' : 'No'}
+                    </span>
+                  </td>
                   <td className="px-5 py-4">
                     <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                       reminder.status === 'COMPLETED' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'
                     }`}>
                       {reminder.status === 'COMPLETED' ? 'Completed' : 'Pending'}
                     </span>
+                  </td>
+                  <td className="px-5 py-4 text-slate-600 text-sm">
+                    {reminder.completedBy?.fullName || '—'}
                   </td>
                   <td className="px-5 py-4">
                     <div className="flex justify-end gap-1">
@@ -404,10 +474,11 @@ export default function AdminReminders() {
           </div>
         </div>
       </section>
+      )}
 
       {formOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/40 p-4">
-          <section role="dialog" aria-modal="true" aria-labelledby="reminder-form-title" className="my-auto w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/40 p-3 sm:items-center sm:p-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="reminder-form-title" className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:p-6">
             <div className="mb-5 flex items-center justify-between">
               <h2 id="reminder-form-title" className="text-xl font-bold text-[#17243B]">
                 {editingReminder ? 'Edit reminder' : 'Add reminder'}
@@ -435,30 +506,19 @@ export default function AdminReminders() {
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="reminder-name" className="mb-1.5 block text-sm font-medium text-slate-700">Event name</label>
+                  <label htmlFor="reminder-name" className="mb-1.5 block text-sm font-medium text-slate-700">Work to be done</label>
                   <input
                     id="reminder-name"
                     type="text"
                     required
                     maxLength={200}
-                    value={form.eventName}
-                    onChange={(event) => setForm((current) => ({ ...current, eventName: event.target.value }))}
+                    value={form.workDescription}
+                    onChange={(event) => setForm((current) => ({ ...current, workDescription: event.target.value }))}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#283B7C]"
                   />
                 </div>
                 <div>
-                  <label htmlFor="reminder-type" className="mb-1.5 block text-sm font-medium text-slate-700">Event type</label>
-                  <input
-                    id="reminder-type"
-                    type="text"
-                    maxLength={100}
-                    value={form.eventType}
-                    onChange={(event) => setForm((current) => ({ ...current, eventType: event.target.value }))}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#283B7C]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="reminder-date" className="mb-1.5 block text-sm font-medium text-slate-700">Event date</label>
+                  <label htmlFor="reminder-date" className="mb-1.5 block text-sm font-medium text-slate-700">Date</label>
                   <input
                     id="reminder-date"
                     type="date"
@@ -468,36 +528,33 @@ export default function AdminReminders() {
                     className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#283B7C]"
                   />
                 </div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="reminder-start-date" className="mb-1.5 block text-sm font-medium text-slate-700">Suggested ad start</label>
-                  <input
-                    id="reminder-start-date"
-                    type="date"
-                    value={form.startDate}
-                    onChange={(event) => setForm((current) => ({ ...current, startDate: event.target.value }))}
+                  <label htmlFor="reminder-work-type" className="mb-1.5 block text-sm font-medium text-slate-700">Work type</label>
+                  <select
+                    id="reminder-work-type"
+                    required
+                    value={form.workType}
+                    onChange={(event) => setForm((current) => ({ ...current, workType: event.target.value }))}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#283B7C]"
-                  />
+                  >
+                    <option value="">Select work type</option>
+                    <option value="DEVELOPER">Developer</option>
+                    <option value="DIGITAL_MARKETER">Digital Marketer</option>
+                    <option value="CONTENT_CREATOR">Content Creator</option>
+                  </select>
                 </div>
-              </div>
-              <div>
-                <label htmlFor="reminder-products" className="mb-1.5 block text-sm font-medium text-slate-700">Products to promote</label>
-                <textarea
-                  id="reminder-products"
-                  rows="2"
-                  value={form.productsToPromote}
-                  onChange={(event) => setForm((current) => ({ ...current, productsToPromote: event.target.value }))}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#283B7C]"
-                />
-              </div>
-              <div>
-                <label htmlFor="reminder-description" className="mb-1.5 block text-sm font-medium text-slate-700">Description</label>
-                <textarea
-                  id="reminder-description"
-                  rows="3"
-                  value={form.description}
-                  onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#283B7C]"
-                />
+                <div className="flex items-center gap-3 pt-6">
+                  <input
+                    id="reminder-social-media"
+                    type="checkbox"
+                    checked={form.postOnSocialMedia}
+                    onChange={(event) => setForm((current) => ({ ...current, postOnSocialMedia: event.target.checked }))}
+                    className="h-4 w-4 rounded border-slate-300 accent-[#283B7C]"
+                  />
+                  <label htmlFor="reminder-social-media" className="text-sm font-medium text-slate-700">Post on social media</label>
+                </div>
               </div>
               {formError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</p>}
               <div className="flex justify-end gap-3 pt-2">
@@ -512,8 +569,8 @@ export default function AdminReminders() {
       )}
 
       {(detailLoading || detailReminder) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/40 p-4">
-          <section role="dialog" aria-modal="true" aria-labelledby="reminder-details-title" className="my-auto w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/40 p-3 sm:items-center sm:p-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="reminder-details-title" className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:p-6">
             <div className="mb-5 flex items-center justify-between">
               <h2 id="reminder-details-title" className="text-xl font-bold text-[#17243B]">Reminder details</h2>
               <button type="button" onClick={() => setDetailReminder(null)} aria-label="Close details" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
@@ -522,13 +579,12 @@ export default function AdminReminders() {
             </div>
             {detailLoading ? <p className="text-slate-500">Loading reminder…</p> : detailReminder && (
               <dl className="space-y-4 text-sm">
-                <div><dt className="text-slate-500">Event</dt><dd className="mt-1 font-medium text-slate-800">{detailReminder.eventName}</dd></div>
-                <div><dt className="text-slate-500">Type</dt><dd className="mt-1 text-slate-800">{detailReminder.eventType || '—'}</dd></div>
-                <div><dt className="text-slate-500">Event date</dt><dd className="mt-1 text-slate-800">{formatDate(detailReminder.eventDate)}</dd></div>
-                <div><dt className="text-slate-500">Suggested ad start</dt><dd className="mt-1 text-slate-800">{formatDate(detailReminder.startDate)}</dd></div>
-                <div><dt className="text-slate-500">Products to promote</dt><dd className="mt-1 whitespace-pre-wrap text-slate-800">{detailReminder.productsToPromote || '—'}</dd></div>
-                <div><dt className="text-slate-500">Description</dt><dd className="mt-1 whitespace-pre-wrap text-slate-800">{detailReminder.description || '—'}</dd></div>
+                <div><dt className="text-slate-500">Date and day</dt><dd className="mt-1 text-slate-800">{formatDate(detailReminder.eventDate)} &mdash; {detailReminder.eventDate ? new Date(`${detailReminder.eventDate}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' }) : '—'}</dd></div>
+                <div><dt className="text-slate-500">Work to be done</dt><dd className="mt-1 whitespace-pre-wrap text-slate-800">{detailReminder.workDescription || '—'}</dd></div>
+                <div><dt className="text-slate-500">Work type</dt><dd className="mt-1 text-slate-800">{detailReminder.workType === 'DEVELOPER' ? 'Developer' : detailReminder.workType === 'DIGITAL_MARKETER' ? 'Digital Marketer' : detailReminder.workType === 'CONTENT_CREATOR' ? 'Content Creator' : '—'}</dd></div>
+                <div><dt className="text-slate-500">Post on social media</dt><dd className="mt-1 text-slate-800">{detailReminder.postOnSocialMedia ? 'Yes' : 'No'}</dd></div>
                 <div><dt className="text-slate-500">Status</dt><dd className="mt-1 text-slate-800">{detailReminder.status}</dd></div>
+                <div><dt className="text-slate-500">Completed by</dt><dd className="mt-1 text-slate-800">{detailReminder.completedBy?.fullName || '—'}</dd></div>
               </dl>
             )}
           </section>

@@ -39,7 +39,7 @@ export function AuthProvider({ children }) {
         role: data.user.role,
       }
 
-      if (!['SUPER_ADMIN', 'CLIENT'].includes(loggedInUser.role)) {
+      if (!['SUPER_ADMIN', 'CLIENT', 'EMPLOYEE'].includes(loggedInUser.role)) {
         throw new Error('Invalid user role')
       }
 

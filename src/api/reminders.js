@@ -11,7 +11,24 @@ function requireSuccess(data, fallback) {
 function normalizeReminder(reminder) {
   return {
     ...reminder,
+    date: reminder.date || reminder.eventDate || '',
+    eventDate: reminder.date || reminder.eventDate || '',
+    eventName: reminder.workDescription || reminder.eventName || '',
     startDate: reminder.startDate || reminder.suggestedAdStart || '',
+    workDescription: reminder.workDescription || reminder.eventName || '',
+    postOnSocialMedia: reminder.postOnSocialMedia || false,
+    workType: reminder.workType || '',
+    completedBy: reminder.completedBy || null,
+  }
+}
+
+function toReminderPayload(reminder) {
+  return {
+    clientId: reminder.clientId,
+    date: reminder.date || reminder.eventDate,
+    workDescription: reminder.workDescription || reminder.eventName,
+    postOnSocialMedia: reminder.postOnSocialMedia,
+    workType: reminder.workType,
   }
 }
 
@@ -58,12 +75,12 @@ export async function getReminder(id) {
 }
 
 export async function createReminder(reminder) {
-  const { data } = await api.post('/reminders', reminder)
+  const { data } = await api.post('/reminders', toReminderPayload(reminder))
   return requireSuccess(data, 'Failed to create reminder')
 }
 
 export async function updateReminder(id, reminder) {
-  const { data } = await api.put(`/reminders/${id}`, reminder)
+  const { data } = await api.put(`/reminders/${id}`, toReminderPayload(reminder))
   return requireSuccess(data, 'Failed to update reminder')
 }
 

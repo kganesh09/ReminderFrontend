@@ -126,7 +126,7 @@ export default function AdminDashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-7">
 
         <h2 className="text-2xl font-bold text-[#1B2A45]">
-          Good morning, {user?.name || 'Admin'} !
+          Welcome, {user?.name || 'Admin'} !
         </h2>
 
         <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm">

@@ -12,15 +12,20 @@ import Login from './pages/auth/Login'
 
 import AdminLayout from './layouts/AdminLayout'
 import ClientLayout from './layouts/ClientLayout'
+import EmployeeLayout from './layouts/EmployeeLayout'
 
 import ProtectedRoute from './components/ProtectedRoute'
 
 import AdminDashboard from './pages/admin/Dashboard'
 import Clients from './pages/admin/Clients'
+import Employees from './pages/admin/Employees'
 import AdminReminders from './pages/admin/Reminders'
 
 import ClientDashboard from './pages/client/Dashboard'
 import ClientReminders from './pages/client/Reminders'
+
+import EmployeeDashboard from './pages/employee/Dashboard'
+import EmployeeReminders from './pages/employee/Reminders'
 
 function HomeRedirect() {
   const { user } = useAuth()
@@ -32,6 +37,8 @@ function HomeRedirect() {
       to={
         user.role === 'SUPER_ADMIN'
           ? '/admin/dashboard'
+          : user.role === 'EMPLOYEE'
+          ? '/employee/dashboard'
           : '/client/dashboard'
       }
       replace
@@ -58,18 +65,27 @@ function AppRoutes() {
 
       <Route path="/login" element={<Login />} />
 
-      <Route element={<ProtectedRoute allowedRole="SUPER_ADMIN" />}>
+      <Route element={<ProtectedRoute allowedRoles="SUPER_ADMIN" />}>
         <Route path="/admin" element={<AdminLayout />}>
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="clients" element={<Clients />} />
-          <Route path="reminders" element={<AdminReminders />} />
+          <Route path="employees" element={<Employees />} />
+          <Route path="calendar" element={<AdminReminders />} />
         </Route>
       </Route>
 
-      <Route element={<ProtectedRoute allowedRole="CLIENT" />}>
+      <Route element={<ProtectedRoute allowedRoles="CLIENT" />}>
         <Route path="/client" element={<ClientLayout />}>
           <Route path="dashboard" element={<ClientDashboard />} />
-          <Route path="reminders" element={<ClientReminders />} />
+          <Route path="calendar" element={<ClientReminders />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles="EMPLOYEE" />}>
+        <Route path="/employee" element={<EmployeeLayout />}>
+          <Route path="dashboard" element={<EmployeeDashboard />} />
+          <Route path="clients" element={<Clients readOnly />} />
+          <Route path="calendar" element={<EmployeeReminders />} />
         </Route>
       </Route>
 

@@ -29,6 +29,8 @@ export default function Login() {
         navigate('/admin/dashboard')
       } else if (user.role === 'CLIENT') {
         navigate('/client/dashboard')
+      } else if (user.role === 'EMPLOYEE') {
+        navigate('/employee/dashboard')
       } else {
         setError('Invalid user role')
       }

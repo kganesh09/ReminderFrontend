@@ -5,6 +5,7 @@ import {
   getReminder,
   updateReminderStatus,
 } from '../../api/reminders'
+import CalendarView from '../../components/CalendarView'
 
 const formatDate = (date) => date ? new Date(`${date}T00:00:00`).toLocaleDateString() : '—'
 
@@ -19,6 +20,8 @@ export default function ClientReminders() {
   const [success, setSuccess] = useState('')
   const [detailReminder, setDetailReminder] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
+  const viewMode = 'calendar'
+  const [calendarDayDetail, setCalendarDayDetail] = useState(null)
 
   const loadReminders = useCallback(async () => {
     setLoading(true)
@@ -70,9 +73,11 @@ export default function ClientReminders() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-[#17243B]">My Reminders</h1>
-        <p className="mt-2 text-slate-500">View your assigned reminders and schedules.</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-[#17243B]">My Reminders</h1>
+          <p className="mt-2 text-slate-500">View your assigned reminders and schedules.</p>
+        </div>
       </div>
 
       {error && (
@@ -82,6 +87,57 @@ export default function ClientReminders() {
         <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">{success}</p>
       )}
 
+      {viewMode === 'calendar' && (
+        <>
+          <CalendarView reminders={reminders} onDayClick={setCalendarDayDetail} onStatusChange={handleStatusChange} onOpenDetails={openDetails} busyReminderId={busyReminderId} showClientFilter={false} isClientView />
+          {calendarDayDetail && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/40 p-3 sm:items-center sm:p-4">
+          <section className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:p-6">
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="font-bold text-[#17243B]">
+                    {new Date(calendarDayDetail.year, calendarDayDetail.month, calendarDayDetail.day)
+                      .toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+                  </h2>
+                  <button type="button" onClick={() => setCalendarDayDetail(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+                    <X size={18} />
+                  </button>
+                </div>
+                {calendarDayDetail.festivals.length > 0 && (
+                  <div className="mb-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#F97316] mb-2">Festivals</p>
+                    <ul className="space-y-1">
+                      {calendarDayDetail.festivals.map((f, i) => (
+                        <li key={i} className="text-sm text-slate-700 flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-[#F97316] shrink-0" />
+                          {f.name}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {calendarDayDetail.reminders.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#283B7C] mb-2">Reminders</p>
+                    <ul className="space-y-2">
+                      {calendarDayDetail.reminders.map((r) => (
+                        <li key={r.id} className="rounded-xl bg-slate-50 p-3">
+                          <p className="font-medium text-sm text-[#17243B]">{r.eventName}</p>
+                          <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
+                            r.status === 'COMPLETED' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'
+                          }`}>{r.status === 'COMPLETED' ? 'Completed' : 'Pending'}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+        </>
+      )}
+
+      {viewMode === 'list' && (
+      <>
       {loading ? (
         <div className="rounded-2xl border border-[#EDF0F5] bg-white px-5 py-12 text-center text-slate-500">Loading reminders…</div>
       ) : reminders.length === 0 ? (
@@ -91,13 +147,12 @@ export default function ClientReminders() {
           <p className="mt-1 text-sm text-slate-500">Reminders assigned to you will show here.</p>
         </div>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-2">
           {reminders.map((reminder) => (
             <article key={reminder.id} className="rounded-2xl border border-[#EDF0F5] bg-white p-5 shadow-sm">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[#283B7C]">{reminder.eventType || 'Reminder'}</p>
-                  <h2 className="mt-1 text-lg font-semibold text-[#17243B]">{reminder.eventName}</h2>
+                  <h2 className="mt-1 text-lg font-semibold text-[#17243B]">{reminder.workDescription}</h2>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
                   reminder.status === 'COMPLETED' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'
@@ -106,23 +161,14 @@ export default function ClientReminders() {
                 </span>
               </div>
 
-              <div className="mt-5 grid grid-cols-2 gap-4 text-sm">
+              <div className="mt-5 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
                 <div>
-                  <p className="text-slate-500">Event date</p>
-                  <p className="mt-1 font-medium text-slate-800">{formatDate(reminder.eventDate)}</p>
+                  <p className="text-slate-500">Date and day</p>
+                  <p className="mt-1 font-medium text-slate-800">{formatDate(reminder.eventDate)} · {reminder.eventDate ? new Date(`${reminder.eventDate}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' }) : '—'}</p>
                 </div>
-                <div>
-                  <p className="text-slate-500">Suggested ad start</p>
-                  <p className="mt-1 font-medium text-slate-800">{formatDate(reminder.startDate)}</p>
-                </div>
+                <div><p className="text-slate-500">Work type</p><p className="mt-1 font-medium text-slate-800">{reminder.workType === 'DEVELOPER' ? 'Developer' : reminder.workType === 'DIGITAL_MARKETER' ? 'Digital Marketer' : 'Content Creator'}</p></div>
               </div>
-
-              {reminder.productsToPromote && (
-                <div className="mt-4">
-                  <p className="text-sm text-slate-500">Products to promote</p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{reminder.productsToPromote}</p>
-                </div>
-              )}
+              <p className="mt-3 text-sm text-slate-600">Post on social media: {reminder.postOnSocialMedia ? 'Yes' : 'No'}</p>
 
               <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
                 <button
@@ -147,10 +193,12 @@ export default function ClientReminders() {
           ))}
         </div>
       )}
+      </>
+      )}
 
       {(detailLoading || detailReminder) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/40 p-4">
-          <section role="dialog" aria-modal="true" aria-labelledby="client-reminder-details-title" className="my-auto w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/40 p-3 sm:items-center sm:p-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="client-reminder-details-title" className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:p-6">
             <div className="mb-5 flex items-center justify-between">
               <h2 id="client-reminder-details-title" className="text-xl font-bold text-[#17243B]">Reminder details</h2>
               <button type="button" onClick={() => setDetailReminder(null)} aria-label="Close details" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
@@ -159,13 +207,12 @@ export default function ClientReminders() {
             </div>
             {detailLoading ? <p className="text-slate-500">Loading reminder…</p> : detailReminder && (
               <dl className="space-y-4 text-sm">
-                <div><dt className="text-slate-500">Event</dt><dd className="mt-1 font-medium text-slate-800">{detailReminder.eventName}</dd></div>
-                <div><dt className="text-slate-500">Type</dt><dd className="mt-1 text-slate-800">{detailReminder.eventType || '—'}</dd></div>
-                <div><dt className="text-slate-500">Event date</dt><dd className="mt-1 text-slate-800">{formatDate(detailReminder.eventDate)}</dd></div>
-                <div><dt className="text-slate-500">Suggested ad start</dt><dd className="mt-1 text-slate-800">{formatDate(detailReminder.startDate)}</dd></div>
-                <div><dt className="text-slate-500">Products to promote</dt><dd className="mt-1 whitespace-pre-wrap text-slate-800">{detailReminder.productsToPromote || '—'}</dd></div>
-                <div><dt className="text-slate-500">Description</dt><dd className="mt-1 whitespace-pre-wrap text-slate-800">{detailReminder.description || '—'}</dd></div>
+                <div><dt className="text-slate-500">Date and day</dt><dd className="mt-1 text-slate-800">{formatDate(detailReminder.eventDate)} · {detailReminder.eventDate ? new Date(`${detailReminder.eventDate}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' }) : '—'}</dd></div>
+                <div><dt className="text-slate-500">Work</dt><dd className="mt-1 whitespace-pre-wrap text-slate-800">{detailReminder.workDescription}</dd></div>
+                <div><dt className="text-slate-500">Work type</dt><dd className="mt-1 text-slate-800">{detailReminder.workType}</dd></div>
+                <div><dt className="text-slate-500">Post on social media</dt><dd className="mt-1 text-slate-800">{detailReminder.postOnSocialMedia ? 'Yes' : 'No'}</dd></div>
                 <div><dt className="text-slate-500">Status</dt><dd className="mt-1 text-slate-800">{detailReminder.status}</dd></div>
+                <div><dt className="text-slate-500">Completed by</dt><dd className="mt-1 text-slate-800">{detailReminder.completedBy?.fullName || '—'}</dd></div>
               </dl>
             )}
           </section>

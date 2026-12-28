@@ -13,6 +13,8 @@ function validateDashboard(data, role) {
     ...data.data,
     upcomingReminders: data.data.upcomingReminders.map((reminder) => ({
       ...reminder,
+      eventName: reminder.workDescription || '',
+      eventDate: reminder.date || '',
       startDate: reminder.startDate || reminder.suggestedAdStart || '',
     })),
   }
@@ -26,4 +28,9 @@ export async function getAdminDashboard() {
 export async function getClientDashboard() {
   const { data } = await api.get('/dashboard/client')
   return validateDashboard(data, 'client')
+}
+
+export async function getEmployeeDashboard() {
+  const { data } = await api.get('/dashboard/employee')
+  return validateDashboard(data, 'admin')
 }
