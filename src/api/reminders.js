@@ -11,11 +11,9 @@ function requireSuccess(data, fallback) {
 function normalizeReminder(reminder) {
   return {
     ...reminder,
-    date: reminder.date || reminder.eventDate || '',
-    eventDate: reminder.date || reminder.eventDate || '',
-    eventName: reminder.workDescription || reminder.eventName || '',
-    startDate: reminder.startDate || reminder.suggestedAdStart || '',
-    workDescription: reminder.workDescription || reminder.eventName || '',
+    date: reminder.date || '',
+    eventDate: reminder.date || '',
+    workDescription: reminder.workDescription || '',
     postOnSocialMedia: reminder.postOnSocialMedia || false,
     workType: reminder.workType || '',
     completedBy: reminder.completedBy || null,
@@ -26,7 +24,7 @@ function toReminderPayload(reminder) {
   return {
     clientId: reminder.clientId,
     date: reminder.date || reminder.eventDate,
-    workDescription: reminder.workDescription || reminder.eventName,
+    workDescription: reminder.workDescription,
     postOnSocialMedia: reminder.postOnSocialMedia,
     workType: reminder.workType,
   }

@@ -240,8 +240,8 @@ export default function AdminReminders() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[#17243B]">Reminders &amp; Schedule</h1>
-          <p className="mt-2 text-slate-500">Manage and schedule client reminders.</p>
+          <h1 className="text-2xl font-bold text-[#17243B]">Tasks &amp; Schedule</h1>
+          <p className="mt-2 text-slate-500">Manage and schedule client Tasks.</p>
         </div>
       </div>
 
